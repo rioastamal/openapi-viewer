@@ -1,5 +1,14 @@
 # Implementation Summary
 
+- **Table Word-Wrap Fix (`src/index.html`)**:
+  - Removed `break-all` character wrapping from Parameters (`renderParametersTable()`), Request Body Schema (`renderRequestBodySection()`), and Live Response (`formatTableCellHtml()`, `buildTableRowsHtml()`) tables.
+  - Identifier, type, and example/scalar cells now use `whitespace-nowrap` (with horizontal scroll via `overflow-x-auto`) and description cells use `whitespace-normal` so words never split mid-character.
+
+- **Persistent Editable Headers in Live Client (`src/index.html`)**:
+  - Added `state.customHeaders` persisted to `localStorage` under `openapi_viewer_headers` (`loadHeadersFromStorage()`, `saveHeadersToStorage()`, `getDefaultCustomHeaders()` defaulting to `Accept: application/json` and `Authorization: Bearer {API_TOKEN}`).
+  - Added inline **Headers** editor (`#live-headers-section`, `#live-headers-rows`) in `renderInteractiveClient()` allowing users to add (`#btn-add-live-header`), edit name/value (with `{VARIABLE}` support), toggle enable/disable, delete (`.btn-remove-live-header`), or reset (`#btn-reset-live-headers`) headers in place without losing input focus.
+  - Added unified `getEffectiveRequestHeaders()` shared by `executeLiveRequest()` and all 4 code generators (`generateFetchCode`, `generateCurlCode`, `generatePhpCode`, `generateGolangCode`), syncing edits in real time while still skipping default `Bearer {API_TOKEN}` on `security: []` endpoints and auto-applying `Content-Type` unless overridden.
+
 - **OpenAPI `security` Resolution (`src/index.html`)**:
   - Updated `parseOpenApiSpec()` to parse global `security`, operation-level `op.security` overrides (including `security: []` / `[{}]`), and `components.securitySchemes` / `securityDefinitions`, setting `endpoint.requiresAuth` per endpoint (preserving Bearer fallback only for specs with zero security definitions).
   - Updated `executeLiveRequest()` and all 4 code generators (`generateFetchCode`, `generateCurlCode`, `generatePhpCode`, `generateGolangCode`) to omit the `Authorization` header when `endpoint.requiresAuth === false`.

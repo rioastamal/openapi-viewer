@@ -23,8 +23,8 @@ Your task is to maintain and extend a complete, production-quality, responsive O
 ### 2. Architecture & State Management (Vanilla JS)
 
 Structure client-side JavaScript using a predictable, single-state pattern:
-1. **Central State Object (`state`)**: Maintains `rawSpec`, `parsedSpec`, `selectedPageId`, `selectedEndpointId`, `filterText`, `selectedTag`, `activeResponseCode`, `activeResponseExampleKey`, `activeRequestBodyTab`, `activeRequestBodyExampleKey`, `activeRightTab` (`'code' | 'try'`), `activeMobileTab` (`'docs' | 'code'`), `selectedCodeLang` (`'curl' | 'javascript' | 'php' | 'golang'`), `sidebarCollapsed`, `codePanelCollapsed`, `codePanelFullscreen`, `darkMode`, `variables`, `liveServerUrl`, `liveParamValues`, `liveBodyText`, `endpointSessionState` (per-endpoint draft persistence across navigation), `liveResponseView` (`'json' | 'table'`), `liveResponseFilter`, `liveResponseSortCol`, `liveResponseSortDir`, `liveResponseTableStack` (nested table drill-down stack), and `tryRequestState`.
-2. **State Updates & Render Pipeline**: Mutate state through dedicated actions and trigger targeted re-renders (`renderSidebar()`, `renderDocumentation()`, `renderCodePanel()`, `renderInteractiveClient()`, `renderLiveResponseOutput()`, `updateFullscreenUI()`) to avoid unnecessary full-page DOM destruction or input focus loss.
+1. **Central State Object (`state`)**: Maintains `rawSpec`, `parsedSpec`, `selectedPageId`, `selectedEndpointId`, `filterText`, `selectedTag`, `activeResponseCode`, `activeResponseExampleKey`, `activeRequestBodyTab`, `activeRequestBodyExampleKey`, `activeRightTab` (`'code' | 'try'`), `activeMobileTab` (`'docs' | 'code'`), `selectedCodeLang` (`'curl' | 'javascript' | 'php' | 'golang'`), `sidebarCollapsed`, `codePanelCollapsed`, `codePanelFullscreen`, `darkMode`, `variables` (persisted in `localStorage` `openapi_viewer_variables`), `customHeaders` (persisted in `localStorage` `openapi_viewer_headers`), `liveServerUrl`, `liveParamValues`, `liveBodyText`, `endpointSessionState` (per-endpoint draft persistence across navigation), `liveResponseView` (`'json' | 'table'`), `liveResponseFilter`, `liveResponseSortCol`, `liveResponseSortDir`, `liveResponseTableStack` (nested table drill-down stack), and `tryRequestState`.
+2. **State Updates & Render Pipeline**: Mutate state through dedicated actions and trigger targeted re-renders (`renderSidebar()`, `renderDocumentation()`, `renderCodePanel()`, `renderInteractiveClient()`, `renderLiveHeadersRows()`, `renderLiveResponseOutput()`, `updateFullscreenUI()`) to avoid unnecessary full-page DOM destruction or input focus loss.
 3. **Event Delegation**: Attach listeners efficiently to parent containers where appropriate (`#code-container`, `#sidebar-container`, `#docs-container`, `#interactive-inputs-container`).
 
 ---
@@ -35,7 +35,7 @@ Default layout is a **collapsible 3-column desktop layout** (`lg:` breakpoint) t
 
 1. **Top Header**:
    - API Title & Version indicator (no `OpenAPI 3.x` / `OAS 3.0` spec type badge).
-   - Dark/Light theme toggle, **Variables** modal, and **Authorize** (`Authorization: Bearer <API_TOKEN>`, masked with eye toggle and persisted to `localStorage`).
+   - Dark/Light theme toggle, **Variables** modal (`localStorage` persisted, masked with eye toggle).
    - **Spec Controls** (conditionally disabled by `DISABLE_LOAD_URL` / `DISABLE_UPLOAD` flags):
      - Remote URL input + "Fetch" button to load OpenAPI JSON or YAML.
      - Local file picker (`<input type="file" accept=".json,.yaml,.yml">`) via `FileReader`.
@@ -58,11 +58,12 @@ Default layout is a **collapsible 3-column desktop layout** (`lg:` breakpoint) t
      - When enabled, automatically hides `#sidebar-container` and `#docs-container` and expands `#code-container` to fill the viewport.
      - In Live Client (`Try It`) fullscreen mode with a visible response, uses a side-by-side split where the **response container is wider than the request form** (`#live-client-request-card` at `lg:w-[36%] xl:w-[34%]`, `#interactive-response-container` taking remaining `lg:flex-1`).
    - **Code Examples Tab (`code`)**:
-     - Multi-language ready-to-run snippets for **cURL**, **JavaScript (Fetch)**, **PHP**, and **Golang**, updated live from server URL, variables, authorization token (only when `endpoint.requiresAuth !== false`), and Live Client inputs, with one-click copy.
+     - Multi-language ready-to-run snippets for **cURL**, **JavaScript (Fetch)**, **PHP**, and **Golang**, updated live from `getEffectiveRequestHeaders()` (reflecting persistent custom headers, variables, and endpoint `requiresAuth`), server URL, and Live Client inputs, with one-click copy.
    - **Live Client Tab (`try`)**:
      - Editable **Server URL** override and Variables quick bar (showing `No Auth` badge when `endpoint.requiresAuth === false`).
+     - **Persistent Editable Headers (`#live-headers-section`)**: Inline header rows allowing users to edit, enable/disable, add (`#btn-add-live-header`), delete (`.btn-remove-live-header`), or reset (`#btn-reset-live-headers`) request headers; supports `{VARIABLE}` placeholders and persists across browser sessions in `localStorage` (`openapi_viewer_headers`), defaulting on first run to `Accept: application/json` and `Authorization: Bearer {API_TOKEN}`.
      - Parameter inputs (initialized empty unless `example`, `default`, or `enum` is defined) and JSON Request Body editor with example picker using smart 3-way payload merge (`mergePayloadAttributes()`) plus per-endpoint session draft persistence (`endpointSessionState`).
-     - **Security-Aware Request Execution**: `executeLiveRequest()` only injects `Authorization: Bearer <API_TOKEN>` when `endpoint.requiresAuth !== false` (respecting OpenAPI `security: []` overrides).
+     - **Unified Security & Header Resolution (`getEffectiveRequestHeaders()`)**: Combines persistent enabled headers, automatic `Content-Type` for request bodies (unless overridden), and endpoint OpenAPI header parameters, while skipping the default `Authorization: Bearer {API_TOKEN}` template on `security: []` (`endpoint.requiresAuth === false`) endpoints.
      - **Live Response Viewer**:
        - `JSON | Table` view switcher (`#try-response-view-switcher`) for object/array responses.
        - **JSON View**: Syntax-highlighted response body + copy.

@@ -1282,21 +1282,13 @@
       }
 
       // 3. Headers
+      const escJsSingle = (s) => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const effectiveHeaders = getEffectiveRequestHeaders(endpoint, liveParamValues, getResolvedVariablesMap(), { codeSnippet: true });
       lines.push(``);
       lines.push(`  // 3. Request headers`);
       lines.push(`  const headers = {`);
-      lines.push(`    'Accept': 'application/json',`);
-      if (endpoint.requestBody) {
-        lines.push(`    'Content-Type': '${endpoint.requestBody.contentType || 'application/json'}',`);
-      }
-      if (endpoint.requiresAuth !== false) {
-        lines.push(`    'Authorization': 'Bearer {API_TOKEN}',`);
-      }
-      for (const h of headerParams) {
-        if (h.name.toLowerCase() === 'authorization') continue;
-        const customVal = liveParamValues[h.name];
-        const val = customVal !== undefined ? customVal : (h.example || h.default || 'demo_token');
-        lines.push(`    '${h.name}': '${val}',`);
+      for (const h of effectiveHeaders) {
+        lines.push(`    '${escJsSingle(h.name)}': '${escJsSingle(h.value)}',`);
       }
       lines.push(`  };`);
 
@@ -1375,23 +1367,13 @@
         fullUrl += `?${qParts.join('&')}`;
       }
 
+      const escCurlDouble = (s) => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      const effectiveHeaders = getEffectiveRequestHeaders(endpoint, liveParamValues, getResolvedVariablesMap(), { codeSnippet: true });
       const lines = [];
       lines.push(`curl -X ${method} "${fullUrl}" \\`);
-      lines.push(`  -H "Accept: application/json" \\`);
 
-      if (endpoint.requestBody) {
-        lines.push(`  -H "Content-Type: ${endpoint.requestBody.contentType || 'application/json'}" \\`);
-      }
-
-      if (endpoint.requiresAuth !== false) {
-        lines.push(`  -H "Authorization: Bearer {API_TOKEN}" \\`);
-      }
-
-      for (let i = 0; i < headerParams.length; i++) {
-        const h = headerParams[i];
-        if (h.name.toLowerCase() === 'authorization') continue;
-        const val = liveParamValues[h.name] !== undefined ? liveParamValues[h.name] : (h.example || h.default || 'demo_token');
-        lines.push(`  -H "${h.name}: ${val}" \\`);
+      for (const h of effectiveHeaders) {
+        lines.push(`  -H "${escCurlDouble(h.name)}: ${escCurlDouble(h.value)}" \\`);
       }
 
       if (endpoint.requestBody && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
@@ -1466,19 +1448,12 @@
         lines.push(`$url = "${cleanBase}${pathExpr}";`);
       }
 
+      const escPhpDouble = (s) => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$');
+      const effectiveHeaders = getEffectiveRequestHeaders(endpoint, liveParamValues, getResolvedVariablesMap(), { codeSnippet: true });
       lines.push(``);
       lines.push(`$headers = [`);
-      lines.push(`    "Accept: application/json",`);
-      if (endpoint.requestBody) {
-        lines.push(`    "Content-Type: ${endpoint.requestBody.contentType || 'application/json'}",`);
-      }
-      if (endpoint.requiresAuth !== false) {
-        lines.push(`    "Authorization: Bearer {API_TOKEN}",`);
-      }
-      for (const h of headerParams) {
-        if (h.name.toLowerCase() === 'authorization') continue;
-        const val = liveParamValues[h.name] !== undefined ? liveParamValues[h.name] : (h.example || h.default || 'demo_token');
-        lines.push(`    "${h.name}: ${val}",`);
+      for (const h of effectiveHeaders) {
+        lines.push(`    "${escPhpDouble(h.name)}: ${escPhpDouble(h.value)}",`);
       }
       lines.push(`];`);
 
@@ -1585,18 +1560,10 @@
       lines.push(`\tif err != nil {`);
       lines.push(`\t\tlog.Fatalf("Request build error: %v", err)`);
       lines.push(`\t}`);
+      const effectiveHeaders = getEffectiveRequestHeaders(endpoint, liveParamValues, getResolvedVariablesMap(), { codeSnippet: true });
       lines.push(``);
-      lines.push(`\treq.Header.Set("Accept", "application/json")`);
-      if (endpoint.requestBody) {
-        lines.push(`\treq.Header.Set("Content-Type", "${endpoint.requestBody.contentType || 'application/json'}")`);
-      }
-      if (endpoint.requiresAuth !== false) {
-        lines.push(`\treq.Header.Set("Authorization", "Bearer {API_TOKEN}")`);
-      }
-      for (const h of headerParams) {
-        if (h.name.toLowerCase() === 'authorization') continue;
-        const val = liveParamValues[h.name] !== undefined ? liveParamValues[h.name] : (h.example || h.default || 'demo_token');
-        lines.push(`\treq.Header.Set("${h.name}", "${val}")`);
+      for (const h of effectiveHeaders) {
+        lines.push(`\treq.Header.Set(${JSON.stringify(h.name)}, ${JSON.stringify(h.value)})`);
       }
 
       lines.push(``);
@@ -2056,6 +2023,7 @@
       codePanelFullscreen: false,
       darkMode: false,
       variables: loadVariablesFromStorage(),
+      customHeaders: loadHeadersFromStorage(),
       liveServerUrl: null,
       liveParamValues: {},
       liveBodyText: null,
@@ -2842,6 +2810,185 @@
         }
       }
     }
+
+    function getDefaultCustomHeaders() {
+      return [
+        { name: 'Accept', value: 'application/json', enabled: true },
+        { name: 'Authorization', value: 'Bearer {API_TOKEN}', enabled: true }
+      ];
+    }
+
+    function loadHeadersFromStorage() {
+      try {
+        const stored = localStorage.getItem('openapi_viewer_headers');
+        if (stored !== null) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) {
+            return parsed.map(h => ({
+              name: String(h?.name ?? ''),
+              value: String(h?.value ?? ''),
+              enabled: h?.enabled !== false
+            }));
+          }
+        }
+      } catch (e) {
+        console.warn('Failed to parse stored headers:', e);
+      }
+      return getDefaultCustomHeaders();
+    }
+
+    function saveHeadersToStorage(headers) {
+      state.customHeaders = Array.isArray(headers) ? headers : [];
+      try {
+        localStorage.setItem('openapi_viewer_headers', JSON.stringify(state.customHeaders));
+      } catch (e) {
+        console.warn('Failed to save headers to localStorage:', e);
+      }
+    }
+
+    function getEffectiveRequestHeaders(endpoint, liveParamValues = {}, varsMap = null, options = {}) {
+      const resolvedVars = varsMap || getResolvedVariablesMap();
+      const substituteVars = !!options.substituteVars;
+      const isSnippet = !!options.codeSnippet;
+      const customList = Array.isArray(state.customHeaders) ? state.customHeaders : getDefaultCustomHeaders();
+      const ordered = [];
+      const idxByLower = new Map();
+
+      const upsertHeader = (name, value) => {
+        const cleanName = String(name || '').trim();
+        if (!cleanName) return;
+        const lower = cleanName.toLowerCase();
+        if (idxByLower.has(lower)) {
+          ordered[idxByLower.get(lower)] = { name: cleanName, value: String(value ?? '') };
+        } else {
+          idxByLower.set(lower, ordered.length);
+          ordered.push({ name: cleanName, value: String(value ?? '') });
+        }
+      };
+
+      const substHeaderValue = (rawVal) => {
+        const str = String(rawVal ?? '');
+        if (!str) return '';
+        if (substituteVars) {
+          return substituteVariables(str, resolvedVars);
+        }
+        if (isSnippet) {
+          // Substitute user-defined variables except keep {API_TOKEN} placeholder masked in generated snippets
+          return str.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, key) => {
+            const upper = key.toUpperCase();
+            if (upper === 'API_TOKEN') return match;
+            if (Object.prototype.hasOwnProperty.call(resolvedVars, upper)) {
+              return resolvedVars[upper];
+            }
+            return match;
+          });
+        }
+        return str;
+      };
+
+      // 1. User-managed persistent headers
+      for (const h of customList) {
+        if (!h || h.enabled === false) continue;
+        const cleanName = String(h.name || '').trim();
+        if (!cleanName) continue;
+        const lower = cleanName.toLowerCase();
+        const rawVal = String(h.value ?? '');
+
+        // Respect OpenAPI security: [] for default Bearer template
+        if (endpoint && endpoint.requiresAuth === false && lower === 'authorization' && rawVal.trim() === 'Bearer {API_TOKEN}') {
+          continue;
+        }
+
+        // During live browser fetch, omit Authorization: Bearer {API_TOKEN} if API_TOKEN is unset
+        if (substituteVars && lower === 'authorization' && rawVal.trim() === 'Bearer {API_TOKEN}' && !String(resolvedVars['API_TOKEN'] || '').trim()) {
+          continue;
+        }
+
+        upsertHeader(cleanName, substHeaderValue(rawVal));
+      }
+
+      // 2. Auto Content-Type for requestBody when not overridden by user headers
+      if (endpoint && endpoint.requestBody && !idxByLower.has('content-type')) {
+        upsertHeader('Content-Type', endpoint.requestBody.contentType || 'application/json');
+      }
+
+      // 3. Endpoint OpenAPI header parameters
+      const headerParams = ((endpoint && endpoint.parameters) || []).filter(p => p.in === 'header');
+      for (const h of headerParams) {
+        const lower = String(h.name || '').toLowerCase();
+        const customVal = liveParamValues[h.name];
+        if (substituteVars) {
+          if (customVal !== undefined && customVal !== '') {
+            upsertHeader(h.name, substituteVariables(customVal, resolvedVars));
+          }
+        } else {
+          if (lower === 'authorization' && idxByLower.has('authorization') && (customVal === undefined || customVal === '')) {
+            continue;
+          }
+          const val = customVal !== undefined && customVal !== '' ? customVal : (h.example || h.default || 'demo_token');
+          upsertHeader(h.name, substHeaderValue(val));
+        }
+      }
+
+      return ordered;
+    }
+
+    function buildLiveHeadersRowsHtml(endpoint) {
+      const list = Array.isArray(state.customHeaders) ? state.customHeaders : [];
+      if (list.length === 0) {
+        return `<div class="text-[11px] text-slate-500 italic py-1.5 px-2 rounded bg-slate-950/60 border border-dashed border-slate-800">No custom headers. Click "+ Add" to add one.</div>`;
+      }
+      return list.map((h, idx) => {
+        const isSkippedNoAuth = endpoint && endpoint.requiresAuth === false
+          && String(h.name || '').trim().toLowerCase() === 'authorization'
+          && String(h.value || '').trim() === 'Bearer {API_TOKEN}';
+        const rowDim = (h.enabled === false || isSkippedNoAuth) ? 'opacity-60' : '';
+        return `
+          <div class="live-header-row flex items-center gap-1.5 ${rowDim}" data-header-idx="${idx}">
+            <input
+              type="checkbox"
+              class="live-header-enabled rounded border-slate-700 bg-slate-950 text-blue-500 focus:ring-0 cursor-pointer flex-shrink-0"
+              ${h.enabled !== false ? 'checked' : ''}
+              title="Enable / disable header"
+            >
+            <input
+              type="text"
+              class="live-header-name w-[36%] min-w-0 px-2 py-1 text-[11px] bg-slate-950 border border-slate-700 rounded text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 font-mono"
+              placeholder="Header name"
+              value="${escapeHtml(h.name || '')}"
+            >
+            <input
+              type="text"
+              class="live-header-value flex-1 min-w-0 px-2 py-1 text-[11px] bg-slate-950 border border-slate-700 rounded text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 font-mono"
+              placeholder="${isSkippedNoAuth ? 'Skipped (security: [])' : 'Value or {VAR}'}"
+              value="${escapeHtml(h.value || '')}"
+              ${isSkippedNoAuth ? 'title="Automatically skipped on public endpoints (security: []). Edit value to override."' : ''}
+            >
+            <button
+              type="button"
+              class="btn-remove-live-header p-1 text-slate-500 hover:text-rose-400 rounded transition flex-shrink-0"
+              title="Delete header"
+            >
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderLiveHeadersRows() {
+      const container = document.getElementById('live-headers-rows');
+      const countEl = document.getElementById('live-headers-count');
+      const endpoint = getSelectedEndpoint();
+      if (container) {
+        container.innerHTML = buildLiveHeadersRowsHtml(endpoint);
+      }
+      if (countEl) {
+        const activeCount = (state.customHeaders || []).filter(h => h && h.enabled !== false && String(h.name || '').trim()).length;
+        countEl.textContent = `(${activeCount})`;
+      }
+      if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+    }
     function renderVariablesModalRows(variablesList = null) {
       const container = document.getElementById('variables-rows-container');
       if (!container) return;
@@ -3204,28 +3351,28 @@
 
         rows += `
           <tr class="border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition text-xs">
-            <td class="py-3 px-3.5 align-top">
-              <div class="font-mono font-semibold text-slate-900 dark:text-slate-100 break-all">${p.name}</div>
+            <td class="py-3 px-3.5 align-top whitespace-nowrap">
+              <div class="font-mono font-semibold text-slate-900 dark:text-slate-100">${p.name}</div>
               <div class="mt-1 flex items-center gap-1.5 flex-wrap">
                 <span class="px-1.5 py-0.5 rounded text-[10px] font-mono border ${inBadgeClass}">${p.in}</span>
                 ${requiredBadge}
               </div>
             </td>
-            <td class="py-3 px-3.5 align-top font-mono text-slate-600 dark:text-slate-300 break-all">
+            <td class="py-3 px-3.5 align-top font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
               <div>${p.type}${p.format ? ` (${p.format})` : ''}</div>
-              ${p.enum ? `<div class="text-[11px] text-amber-600 dark:text-amber-400 mt-1 break-words">enum: [${p.enum.join(', ')}]</div>` : ''}
-              ${p.default !== undefined ? `<div class="text-[11px] text-slate-400 mt-0.5 break-all">default: ${JSON.stringify(p.default)}</div>` : ''}
+              ${p.enum ? `<div class="text-[11px] text-amber-600 dark:text-amber-400 mt-1 whitespace-normal">enum: [${p.enum.join(', ')}]</div>` : ''}
+              ${p.default !== undefined ? `<div class="text-[11px] text-slate-400 mt-0.5 whitespace-nowrap">default: ${JSON.stringify(p.default)}</div>` : ''}
             </td>
-            <td class="py-3 px-3.5 align-top text-slate-600 dark:text-slate-400 leading-relaxed break-words">
+            <td class="py-3 px-3.5 align-top text-slate-600 dark:text-slate-400 leading-relaxed whitespace-normal">
               <div>${p.description || '<span class="italic text-slate-400">No description provided</span>'}</div>
               ${p.examples && p.examples.length > 1 ? `
                 <div class="mt-1.5 space-y-1">
                   <div class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Examples (${p.examples.length}):</div>
                   <div class="flex flex-wrap gap-1">
-                    ${p.examples.map(ex => `<span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 break-all" title="${escapeHtml(ex.summary || ex.key)}"><strong class="font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(ex.key)}</strong>: ${escapeHtml(JSON.stringify(ex.value))}</span>`).join('')}
+                    ${p.examples.map(ex => `<span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap" title="${escapeHtml(ex.summary || ex.key)}"><strong class="font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(ex.key)}</strong>: ${escapeHtml(JSON.stringify(ex.value))}</span>`).join('')}
                   </div>
                 </div>
-              ` : (p.example !== undefined ? `<div class="mt-1 font-mono text-[11px] text-slate-500 break-all">example: <code class="bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">${JSON.stringify(p.example)}</code></div>` : '')}
+              ` : (p.example !== undefined ? `<div class="mt-1 font-mono text-[11px] text-slate-500 whitespace-nowrap">example: <code class="bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">${JSON.stringify(p.example)}</code></div>` : '')}
             </td>
           </tr>
         `;
@@ -3366,15 +3513,15 @@
           for (const p of properties) {
             rows += `
               <tr class="border-b border-slate-100 dark:border-slate-800/80 text-xs">
-                <td class="py-2.5 px-3 font-mono font-medium text-slate-800 dark:text-slate-200 break-all">
+                <td class="py-2.5 px-3 align-top font-mono font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap">
                   ${p.name}
                   ${p.required ? `<span class="text-rose-500 ml-0.5">*</span>` : ''}
                 </td>
-                <td class="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400 break-all">${p.type}</td>
-                <td class="py-2.5 px-3 text-slate-600 dark:text-slate-400 break-words">
+                <td class="py-2.5 px-3 align-top font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">${p.type}</td>
+                <td class="py-2.5 px-3 align-top text-slate-600 dark:text-slate-400 whitespace-normal">
                   <div>${p.description || '-'}</div>
-                  ${p.enum ? `<div class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5 break-words">enum: [${p.enum}]</div>` : ''}
-                  ${p.example ? `<div class="text-[11px] font-mono text-slate-400 mt-0.5 break-all">example: ${p.example}</div>` : ''}
+                  ${p.enum ? `<div class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5 whitespace-normal">enum: [${p.enum}]</div>` : ''}
+                  ${p.example ? `<div class="text-[11px] font-mono text-slate-400 mt-0.5 whitespace-nowrap">example: ${p.example}</div>` : ''}
                 </td>
               </tr>
             `;
@@ -3694,6 +3841,26 @@
             <span>Manage</span>
           </button>
         </div>
+
+        <!-- Persistent Custom Request Headers -->
+        <div id="live-headers-section" class="space-y-1.5 pb-2 border-b border-slate-800">
+          <div class="flex items-center justify-between text-[11px]">
+            <div class="flex items-center gap-1.5">
+              <i data-lucide="list-plus" class="w-3.5 h-3.5 text-purple-400"></i>
+              <span class="font-medium text-slate-300">Headers</span>
+              <span id="live-headers-count" class="text-[10px] font-mono text-slate-400">(${(state.customHeaders || []).filter(h => h && h.enabled !== false && String(h.name || '').trim()).length})</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-reset-live-headers" class="text-[10px] text-slate-400 hover:text-slate-200 transition" title="Restore default headers">Reset</button>
+              <button type="button" id="btn-add-live-header" class="text-xs text-blue-400 hover:text-blue-300 hover:underline flex items-center gap-0.5 font-medium">
+                <span>+ Add</span>
+              </button>
+            </div>
+          </div>
+          <div id="live-headers-rows" class="space-y-1.5">
+            ${buildLiveHeadersRowsHtml(endpoint)}
+          </div>
+        </div>
       `;
       if (endpoint.parameters.length > 0) {
         html += `<div class="space-y-2">`;
@@ -3934,7 +4101,9 @@
       const str = String(val);
       const isUrl = /^https?:\/\//i.test(str);
       const cls = isUrl ? 'text-sky-300' : 'text-slate-200';
-      return `<span class="${cls} break-words">${escapeHtml(str)}</span>`;
+      const hasSpaces = /\s/.test(str);
+      const wrapCls = (hasSpaces && str.length > 60) ? 'inline-block min-w-[220px] max-w-[420px] whitespace-normal' : 'whitespace-nowrap';
+      return `<span class="${cls} ${wrapCls}">${escapeHtml(str)}</span>`;
     }
 
     function filterTableRows(rows, columns, query) {
@@ -4022,7 +4191,7 @@
           }
           const copyRaw = formatCellCopyValue(val);
           const isKeyCol = isKvTable && cIdx === 0;
-          const cellTextCls = isKeyCol ? 'font-mono text-emerald-300 whitespace-nowrap' : 'max-w-[260px]';
+          const cellTextCls = isKeyCol ? 'font-mono text-emerald-300 whitespace-nowrap' : 'whitespace-nowrap';
           if (isNestedObj) {
             return `<td class="try-table-cell px-2.5 py-1.5 border-b border-slate-800/80 align-top ${cellTextCls} cursor-pointer hover:bg-slate-800/80 transition-colors" data-nested-idx="${nestedIdx}" title="Click to view nested data as table">${formatTableCellHtml(val, nestedIdx)}</td>`;
           }
@@ -4278,20 +4447,11 @@
         }
       }
 
-      // Headers
-      const headers = { 'Accept': 'application/json' };
-      if (endpoint.requestBody) {
-        headers['Content-Type'] = endpoint.requestBody.contentType || 'application/json';
-      }
-      if (endpoint.requiresAuth !== false && varsMap['API_TOKEN']) {
-        headers['Authorization'] = `Bearer ${varsMap['API_TOKEN']}`;
-      }
-      const headerParams = endpoint.parameters.filter(p => p.in === 'header');
-      for (const h of headerParams) {
-        if (state.liveParamValues[h.name]) {
-          const hVal = substituteVariables(state.liveParamValues[h.name], varsMap);
-          headers[h.name] = hVal;
-        }
+      // Headers (persistent custom headers + auto Content-Type + endpoint header params)
+      const headers = {};
+      const effectiveHeaders = getEffectiveRequestHeaders(endpoint, state.liveParamValues, varsMap, { substituteVars: true });
+      for (const h of effectiveHeaders) {
+        headers[h.name] = h.value;
       }
 
       const startTime = performance.now();
@@ -4817,6 +4977,51 @@
               toggleBtn.innerHTML = `<i data-lucide="${isPassword ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5" id="icon-live-mask"></i>`;
               lucide.createIcons();
             }
+            return;
+          }
+
+          if (e.target.closest('#btn-add-live-header')) {
+            const nextHeaders = [...(state.customHeaders || []), { name: '', value: '', enabled: true }];
+            saveHeadersToStorage(nextHeaders);
+            renderLiveHeadersRows();
+            const rows = interactiveInputsContainer.querySelectorAll('.live-header-row');
+            const lastNameInput = rows[rows.length - 1]?.querySelector('.live-header-name');
+            if (lastNameInput) lastNameInput.focus();
+            return;
+          }
+
+          if (e.target.closest('#btn-reset-live-headers')) {
+            saveHeadersToStorage(getDefaultCustomHeaders());
+            renderLiveHeadersRows();
+            renderCodeSnippet();
+            showToast('Headers reset to defaults', 'info');
+            return;
+          }
+
+          const removeHdrBtn = e.target.closest('.btn-remove-live-header');
+          if (removeHdrBtn) {
+            const row = removeHdrBtn.closest('.live-header-row');
+            const idx = parseInt(row?.getAttribute('data-header-idx') || '-1', 10);
+            if (!isNaN(idx) && idx >= 0) {
+              const nextHeaders = [...(state.customHeaders || [])];
+              nextHeaders.splice(idx, 1);
+              saveHeadersToStorage(nextHeaders);
+              renderLiveHeadersRows();
+              renderCodeSnippet();
+            }
+            return;
+          }
+        });
+        interactiveInputsContainer.addEventListener('change', (e) => {
+          if (e.target.classList.contains('live-header-enabled')) {
+            const row = e.target.closest('.live-header-row');
+            const idx = parseInt(row?.getAttribute('data-header-idx') || '-1', 10);
+            if (!isNaN(idx) && idx >= 0 && state.customHeaders[idx]) {
+              state.customHeaders[idx].enabled = !!e.target.checked;
+              saveHeadersToStorage(state.customHeaders);
+              renderLiveHeadersRows();
+              renderCodeSnippet();
+            }
           }
         });
         interactiveInputsContainer.addEventListener('input', (e) => {
@@ -4824,6 +5029,23 @@
             state.liveServerUrl = e.target.value;
             renderCodeSnippet();
 
+          } else if (e.target.classList.contains('live-header-name') || e.target.classList.contains('live-header-value')) {
+            const row = e.target.closest('.live-header-row');
+            const idx = parseInt(row?.getAttribute('data-header-idx') || '-1', 10);
+            if (!isNaN(idx) && idx >= 0 && state.customHeaders[idx]) {
+              if (e.target.classList.contains('live-header-name')) {
+                state.customHeaders[idx].name = e.target.value;
+              } else {
+                state.customHeaders[idx].value = e.target.value;
+              }
+              saveHeadersToStorage(state.customHeaders);
+              const countEl = document.getElementById('live-headers-count');
+              if (countEl) {
+                const activeCount = (state.customHeaders || []).filter(h => h && h.enabled !== false && String(h.name || '').trim()).length;
+                countEl.textContent = `(${activeCount})`;
+              }
+              renderCodeSnippet();
+            }
           } else if (e.target.classList.contains('live-param-input')) {
             const paramName = e.target.getAttribute('data-param-name');
             state.liveParamValues[paramName] = e.target.value;
