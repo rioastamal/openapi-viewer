@@ -1364,7 +1364,7 @@
           const val = liveParamValues[q.name] !== undefined ? liveParamValues[q.name] : (q.example !== undefined ? q.example : (q.default !== undefined ? q.default : (q.enum ? q.enum[0] : 'sample_value')));
           qParts.push(`${encodeURIComponent(q.name)}=${encodeURIComponent(val)}`);
         }
-        fullUrl += `?${qParts.join('&')}`;
+        fullUrl += `${fullUrl.includes('?') ? '&' : '?'}${qParts.join('&')}`;
       }
 
       const escCurlDouble = (s) => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
@@ -1443,7 +1443,7 @@
           lines.push(`    "${q.name}" => ${JSON.stringify(val)},`);
         }
         lines.push(`]);`);
-        lines.push(`$url = "${cleanBase}${pathExpr}?" . $queryParams;`);
+        lines.push(`$url = "${cleanBase}${pathExpr}${pathExpr.includes('?') ? '&' : '?'}" . $queryParams;`);
       } else {
         lines.push(`$url = "${cleanBase}${pathExpr}";`);
       }
@@ -1589,6 +1589,20 @@
     /**
      * Unified Multi-Language Code Dispatcher
      */
+    function getActiveLiveMethod(endpoint) {
+      const fallback = endpoint ? String(endpoint.method || 'GET').toUpperCase() : 'GET';
+      if (!state.liveMethod) return fallback;
+      return String(state.liveMethod).trim().toUpperCase() || fallback;
+    }
+
+    function getActiveLivePath(endpoint) {
+      const fallback = endpoint ? endpoint.path : '/';
+      if (state.livePath === null || state.livePath === undefined) return fallback;
+      const trimmed = String(state.livePath).trim();
+      if (!trimmed) return fallback;
+      return trimmed.startsWith('/') ? trimmed : '/' + trimmed;
+    }
+
     function generateCodeForLang(lang, endpoint, baseUrl, liveParamValues = {}, liveBodyText = null) {
       // Substitute {VARIABLE} references for code generation
       const substitutedParams = {};
@@ -1597,20 +1611,33 @@
       }
       const substitutedBody = substituteVariables(liveBodyText);
       const substitutedBase = substituteVariables(baseUrl);
+      const activeMethod = getActiveLiveMethod(endpoint);
+      const rawPath = substituteVariables(getActiveLivePath(endpoint));
+      const normPath = rawPath.startsWith('/') ? rawPath : '/' + rawPath;
+      const hasCustomBody = ['POST', 'PUT', 'PATCH'].includes(activeMethod) && substitutedBody && substitutedBody.trim() !== '';
+      let effectiveRequestBody = endpoint ? endpoint.requestBody : null;
+      if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(activeMethod)) {
+        effectiveRequestBody = null;
+      } else if (!effectiveRequestBody && hasCustomBody) {
+        effectiveRequestBody = { contentType: 'application/json', exampleData: {} };
+      }
+      const effectiveEndpoint = endpoint
+        ? { ...endpoint, method: activeMethod, path: normPath, requestBody: effectiveRequestBody }
+        : endpoint;
 
       switch (lang) {
         case 'curl':
-          return generateCurlCode(endpoint, substitutedBase, substitutedParams, substitutedBody);
+          return generateCurlCode(effectiveEndpoint, substitutedBase, substitutedParams, substitutedBody);
         case 'javascript':
         case 'js':
-          return generateFetchCode(endpoint, substitutedBase, substitutedParams, substitutedBody);
+          return generateFetchCode(effectiveEndpoint, substitutedBase, substitutedParams, substitutedBody);
         case 'php':
-          return generatePhpCode(endpoint, substitutedBase, substitutedParams, substitutedBody);
+          return generatePhpCode(effectiveEndpoint, substitutedBase, substitutedParams, substitutedBody);
         case 'golang':
         case 'go':
-          return generateGolangCode(endpoint, substitutedBase, substitutedParams, substitutedBody);
+          return generateGolangCode(effectiveEndpoint, substitutedBase, substitutedParams, substitutedBody);
         default:
-          return generateCurlCode(endpoint, substitutedBase, substitutedParams, substitutedBody);
+          return generateCurlCode(effectiveEndpoint, substitutedBase, substitutedParams, substitutedBody);
       }
     }
 
@@ -2025,6 +2052,8 @@
       variables: loadVariablesFromStorage(),
       customHeaders: loadHeadersFromStorage(),
       liveServerUrl: null,
+      liveMethod: null,
+      livePath: null,
       liveParamValues: {},
       liveBodyText: null,
       endpointSessionState: {},
@@ -2128,6 +2157,8 @@
       // 1. Save state of current endpoint before switching
       if (state.selectedEndpointId && state.selectedEndpointId !== endpointId) {
         state.endpointSessionState[state.selectedEndpointId] = {
+          liveMethod: state.liveMethod,
+          livePath: state.livePath,
           liveParamValues: { ...(state.liveParamValues || {}) },
           liveBodyText: state.liveBodyText,
           activeRequestBodyExampleKey: state.activeRequestBodyExampleKey,
@@ -2162,12 +2193,16 @@
 
       if (savedSession) {
         // Restore user session for this endpoint
+        state.liveMethod = savedSession.liveMethod || (endpoint ? endpoint.method.toUpperCase() : 'GET');
+        state.livePath = savedSession.livePath !== undefined ? savedSession.livePath : (endpoint ? endpoint.path : '/');
         state.activeResponseCode = savedSession.activeResponseCode;
         state.activeResponseExampleKey = savedSession.activeResponseExampleKey;
         state.liveParamValues = { ...(savedSession.liveParamValues || {}) };
         state.activeRequestBodyExampleKey = savedSession.activeRequestBodyExampleKey;
         state.liveBodyText = savedSession.liveBodyText;
       } else {
+        state.liveMethod = endpoint ? endpoint.method.toUpperCase() : 'GET';
+        state.livePath = endpoint ? endpoint.path : '/';
         // Initialize clean defaults for first visit
         if (endpoint && endpoint.responses.length > 0) {
           state.activeResponseCode = endpoint.responses[0].statusCode;
@@ -2495,7 +2530,7 @@
       const epBadge = document.getElementById('live-client-endpoint-badge');
       if (epBadge) {
         if (isFull && endpoint) {
-          epBadge.textContent = `${endpoint.method} ${endpoint.path}`;
+          epBadge.textContent = `${getActiveLiveMethod(endpoint)} ${getActiveLivePath(endpoint)}`;
           epBadge.classList.remove('hidden');
         } else {
           epBadge.classList.add('hidden');
@@ -2907,9 +2942,15 @@
         upsertHeader(cleanName, substHeaderValue(rawVal));
       }
 
-      // 2. Auto Content-Type for requestBody when not overridden by user headers
-      if (endpoint && endpoint.requestBody && !idxByLower.has('content-type')) {
-        upsertHeader('Content-Type', endpoint.requestBody.contentType || 'application/json');
+      // 2. Auto Content-Type for requestBody or custom body on POST/PUT/PATCH when not overridden
+      const activeMethod = getActiveLiveMethod(endpoint);
+      const allowsBody = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(activeMethod);
+      const hasBodyPayload = allowsBody && (
+        (endpoint && endpoint.requestBody) ||
+        (['POST', 'PUT', 'PATCH'].includes(activeMethod) && state.liveBodyText && state.liveBodyText.trim() !== '')
+      );
+      if (hasBodyPayload && !idxByLower.has('content-type')) {
+        upsertHeader('Content-Type', (endpoint && endpoint.requestBody && endpoint.requestBody.contentType) || 'application/json');
       }
 
       // 3. Endpoint OpenAPI header parameters
@@ -3807,6 +3848,23 @@
 
       const defaultBaseUrl = (state.parsedSpec && state.parsedSpec.baseUrl) ? state.parsedSpec.baseUrl : '';
       const currentServerUrl = state.liveServerUrl !== null ? state.liveServerUrl : defaultBaseUrl;
+      const defaultMethod = String(endpoint.method || 'GET').toUpperCase();
+      const currentMethod = getActiveLiveMethod(endpoint);
+      const defaultPath = endpoint.path || '/';
+      const currentPath = state.livePath !== null && state.livePath !== undefined ? state.livePath : defaultPath;
+      const methodSelectClasses = {
+        GET: 'text-emerald-400 border-emerald-800/80',
+        POST: 'text-blue-400 border-blue-800/80',
+        PUT: 'text-amber-400 border-amber-800/80',
+        PATCH: 'text-orange-400 border-orange-800/80',
+        DELETE: 'text-rose-400 border-rose-800/80',
+        OPTIONS: 'text-slate-300 border-slate-700',
+        HEAD: 'text-slate-300 border-slate-700'
+      };
+      const activeMethodCls = methodSelectClasses[currentMethod] || 'text-slate-200 border-slate-700';
+      const methodOptsHtml = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD'].map(m =>
+        `<option value="${m}" ${m === currentMethod ? 'selected' : ''}>${m}</option>`
+      ).join('');
 
       // Populate interactive inputs
       let html = `
@@ -3826,6 +3884,36 @@
               value="${currentServerUrl.replace(/"/g, '&quot;')}"
               placeholder="${defaultBaseUrl || 'https://api.example.com'}"
               class="w-full px-2.5 py-1 text-xs bg-slate-950 border border-slate-700 rounded-md text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 font-mono"
+            >
+          </div>
+        </div>
+
+        <!-- Method & Path Override Input -->
+        <div class="space-y-1 pb-2 border-b border-slate-800">
+          <div class="flex items-center justify-between text-[11px]">
+            <label class="font-mono text-slate-300 font-medium flex items-center gap-1">
+              <i data-lucide="route" class="w-3 h-3 text-blue-400"></i>
+              <span>Request</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-reset-live-path" class="text-[10px] text-slate-400 hover:text-slate-200 transition" title="Reset method &amp; path to ${escapeHtml(defaultMethod)} ${escapeHtml(defaultPath)}">Reset</button>
+              <span class="text-slate-500 text-[10px] font-mono">method &amp; path</span>
+            </div>
+          </div>
+          <div class="relative flex items-center gap-1.5">
+            <select
+              id="live-method-select"
+              aria-label="HTTP Method"
+              class="px-2 py-1 text-xs font-mono font-bold bg-slate-950 border rounded-md focus:outline-none focus:border-blue-500 cursor-pointer flex-shrink-0 ${activeMethodCls}"
+            >
+              ${methodOptsHtml}
+            </select>
+            <input
+              type="text"
+              id="live-path-input"
+              value="${escapeHtml(currentPath)}"
+              placeholder="${escapeHtml(defaultPath)}"
+              class="flex-1 min-w-0 px-2.5 py-1 text-xs bg-slate-950 border border-slate-700 rounded-md text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 font-mono"
             >
           </div>
         </div>
@@ -3885,9 +3973,12 @@
         html += `</div>`;
       }
 
-      if (endpoint.requestBody) {
+      const showBodyEditor = endpoint.requestBody
+        ? ['POST', 'PUT', 'PATCH', 'DELETE'].includes(currentMethod)
+        : ['POST', 'PUT', 'PATCH'].includes(currentMethod);
+      if (showBodyEditor) {
         let examplePickerHtml = '';
-        if (endpoint.requestBody.examples && endpoint.requestBody.examples.length > 1) {
+        if (endpoint.requestBody && endpoint.requestBody.examples && endpoint.requestBody.examples.length > 1) {
           const opts = endpoint.requestBody.examples.map(ex => {
             const isSel = ex.key === state.activeRequestBodyExampleKey ? 'selected' : '';
             const lbl = ex.summary ? `${ex.key} (${ex.summary})` : ex.name || ex.key;
@@ -4423,7 +4514,8 @@
       const varsMap = getResolvedVariablesMap();
 
       // Build live URL
-      let pathExpr = endpoint.path;
+      const rawLivePath = substituteVariables(getActiveLivePath(endpoint), varsMap);
+      let pathExpr = rawLivePath.startsWith('/') ? rawLivePath : '/' + rawLivePath;
       const pathParams = endpoint.parameters.filter(p => p.in === 'path');
       for (const p of pathParams) {
         let rawVal = state.liveParamValues[p.name] !== undefined ? state.liveParamValues[p.name] : '42';
@@ -4457,12 +4549,16 @@
       const startTime = performance.now();
 
       try {
+        const activeMethod = getActiveLiveMethod(endpoint);
         const options = {
-          method: endpoint.method,
+          method: activeMethod,
           headers
         };
 
-        if (endpoint.requestBody && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(endpoint.method)) {
+        const shouldSendBody = endpoint.requestBody
+          ? ['POST', 'PUT', 'PATCH', 'DELETE'].includes(activeMethod)
+          : (['POST', 'PUT', 'PATCH'].includes(activeMethod) && state.liveBodyText && state.liveBodyText.trim() !== '');
+        if (shouldSendBody) {
           options.body = substituteVariables(state.liveBodyText || '{}', varsMap);
         }
 
@@ -4980,6 +5076,16 @@
             return;
           }
 
+          if (e.target.closest('#btn-reset-live-path')) {
+            const endpoint = getSelectedEndpoint();
+            state.liveMethod = endpoint ? String(endpoint.method || 'GET').toUpperCase() : 'GET';
+            state.livePath = endpoint ? endpoint.path : '/';
+            renderInteractiveClient();
+            renderCodeSnippet();
+            updateFullscreenUI();
+            return;
+          }
+
           if (e.target.closest('#btn-add-live-header')) {
             const nextHeaders = [...(state.customHeaders || []), { name: '', value: '', enabled: true }];
             saveHeadersToStorage(nextHeaders);
@@ -5013,6 +5119,13 @@
           }
         });
         interactiveInputsContainer.addEventListener('change', (e) => {
+          if (e.target.id === 'live-method-select') {
+            state.liveMethod = e.target.value;
+            renderInteractiveClient();
+            renderCodeSnippet();
+            updateFullscreenUI();
+            return;
+          }
           if (e.target.classList.contains('live-header-enabled')) {
             const row = e.target.closest('.live-header-row');
             const idx = parseInt(row?.getAttribute('data-header-idx') || '-1', 10);
@@ -5028,6 +5141,10 @@
           if (e.target.id === 'live-server-url-input') {
             state.liveServerUrl = e.target.value;
             renderCodeSnippet();
+          } else if (e.target.id === 'live-path-input') {
+            state.livePath = e.target.value;
+            renderCodeSnippet();
+            updateFullscreenUI();
 
           } else if (e.target.classList.contains('live-header-name') || e.target.classList.contains('live-header-value')) {
             const row = e.target.closest('.live-header-row');

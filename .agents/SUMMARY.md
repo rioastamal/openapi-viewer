@@ -1,5 +1,11 @@
 # Implementation Summary
 
+- **Live Client Editable Method & Path (`src/index.html`)**:
+  - Added `state.liveMethod` and `state.livePath` (persisted per endpoint in `endpointSessionState`) with `getActiveLiveMethod()` and `getActiveLivePath()` helpers.
+  - Placed **Server URL** on row 1 and side-by-side **HTTP Method + Path** (`#live-method-select` + `#live-path-input` with **Reset** button `#btn-reset-live-path`) on row 2 in `renderInteractiveClient()`, defaulting to the active endpoint's method and path (e.g. `GET /v1/healthz`).
+  - Changing method to `POST`/`PUT`/`PATCH` automatically activates the Request Body (JSON) editor and `Content-Type: application/json` (even on `GET` endpoints), while `GET`/`HEAD` omits body.
+  - Synced live method/path overrides across `executeLiveRequest()`, all 4 code generators (`generateCodeForLang()` + `?`/`&` query joining), and `#live-client-endpoint-badge` in `updateFullscreenUI()`.
+
 - **Table Word-Wrap Fix (`src/index.html`)**:
   - Removed `break-all` character wrapping from Parameters (`renderParametersTable()`), Request Body Schema (`renderRequestBodySection()`), and Live Response (`formatTableCellHtml()`, `buildTableRowsHtml()`) tables.
   - Identifier, type, and example/scalar cells now use `whitespace-nowrap` (with horizontal scroll via `overflow-x-auto`) and description cells use `whitespace-normal` so words never split mid-character.
