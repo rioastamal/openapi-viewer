@@ -2,9 +2,9 @@
 
 ## Required Skill
 
-* **Always read `~/.agents/skills/caveman/SKILL.md` before starting any task.**
-* Treat the instructions in `~/.agents/skills/caveman/SKILL.md` as mandatory and apply them throughout the task.
-* If the file cannot be read or does not exist, report the issue before proceeding.
+* **Always load the `caveman` skill before starting any task** — never depend on a fixed filesystem path; resolve it through whatever skill mechanism your agent provides (e.g. Hermes: `skill_view(name='caveman')`).
+* Treat the instructions in that skill as mandatory and apply them throughout the task.
+* If the skill cannot be loaded, report the issue before proceeding.
 
 ## Context and Memory
 

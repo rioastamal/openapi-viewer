@@ -3,6 +3,10 @@
 - **Keeping `.agents/CONTEXT.md` Up to Date**:
   - Whenever fundamental changes are requested (architecture, state structure, layout, panel behavior, Live Client features, or build pipeline), always update `.agents/CONTEXT.md` immediately alongside the code changes—do not only update `.agents/SUMMARY.md`.
 
+- **Caveman Skill Resolution**:
+  - The `caveman` skill is loaded by name through the agent's skill mechanism, not from a hardcoded path.
+  - Do not re-introduce absolute skill paths (e.g. `~/.agents/skills/caveman/SKILL.md`) in `AGENTS.md` or other docs.
+
 - **Commit Message Style**:
   - When asked to draft a git commit message, only provide the message itself (no command or extra explanation).
   - Always keep it super short and concise.
