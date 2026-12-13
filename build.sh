@@ -70,6 +70,7 @@ ${C_CYAN}Options:${C_RESET}
       --theme <name|path>   Theme name or CSS file path (Default: default)
       --server-url <url>    Override default API server/base URL from specification
   -m, --minify              Minify specification JSON before injection
+      --bundle-tailwind     Compile and inline static Tailwind CSS (no CDN download)
       --disable-load-url    Disable / omit the remote URL input and fetch component
       --disable-upload      Disable / omit the local file upload component
   -h, --help                Show this help message and exit
@@ -92,6 +93,7 @@ TEMPLATE_FILE="src/index.html"
 THEME="default"
 SERVER_URL=""
 MINIFY=false
+BUNDLE_TAILWIND=false
 DISABLE_LOAD_URL=false
 DISABLE_UPLOAD=false
 
@@ -145,6 +147,10 @@ while [ $# -gt 0 ]; do
       ;;
     -m|--minify)
       MINIFY=true
+      shift
+      ;;
+    --bundle-tailwind)
+      BUNDLE_TAILWIND=true
       shift
       ;;
     --disable-load-url)
@@ -753,6 +759,61 @@ else
   # Strip comment markers for a clean production build
   sed -e "/__COMPONENT_UPLOAD_/d" "$TEMP_BUILD" > "$TEMP_FILTERED"
   mv "$TEMP_FILTERED" "$TEMP_BUILD"
+fi
+
+# Step 9d: Compile and inline static Tailwind CSS (--bundle-tailwind)
+MARKER_TW_START="<!-- __TAILWIND_START__ -->"
+MARKER_TW_END="<!-- __TAILWIND_END__ -->"
+if [ "$BUNDLE_TAILWIND" = true ]; then
+  if grep -q "$MARKER_TW_START" "$TEMP_BUILD" && grep -q "$MARKER_TW_END" "$TEMP_BUILD"; then
+    log_info "Compiling static Tailwind CSS (--bundle-tailwind)..."
+    TW_TMP_DIR="$(mktemp -d)"
+    TW_CFG="$TW_TMP_DIR/tailwind.config.js"
+    TW_IN="$TW_TMP_DIR/input.css"
+    TW_OUT="$TW_TMP_DIR/output.css"
+
+    if command -v node >/dev/null 2>&1; then
+      node -e "
+        const fs = require('fs');
+        const html = fs.readFileSync(process.argv[1], 'utf8');
+        const m = html.match(/tailwind\.config\s*=\s*(\{[\s\S]*?\});\s*<\/script>/);
+        const cfg = m ? m[1] : '{ darkMode: \"class\" }';
+        fs.writeFileSync(process.argv[2], 'module.exports = ' + cfg + ';\n');
+      " "$TEMPLATE_FILE" "$TW_CFG"
+    else
+      printf "module.exports = { darkMode: 'class' };\n" > "$TW_CFG"
+    fi
+
+    printf "@tailwind base;\n@tailwind components;\n@tailwind utilities;\n" > "$TW_IN"
+
+    if command -v tailwindcss >/dev/null 2>&1; then
+      tailwindcss -c "$TW_CFG" -i "$TW_IN" -o "$TW_OUT" --content "$TEMPLATE_FILE" --minify >/dev/null 2>&1
+    elif command -v npx >/dev/null 2>&1; then
+      npx --yes tailwindcss@3 -c "$TW_CFG" -i "$TW_IN" -o "$TW_OUT" --content "$TEMPLATE_FILE" --minify >/dev/null 2>&1
+    else
+      rm -rf "$TW_TMP_DIR"
+      log_error "Tailwind CLI ('tailwindcss' or 'npx') not found. Install Tailwind CLI or omit --bundle-tailwind."
+      exit 1
+    fi
+
+    if [ ! -s "$TW_OUT" ]; then
+      rm -rf "$TW_TMP_DIR"
+      log_error "Failed to compile static Tailwind CSS."
+      exit 1
+    fi
+
+    TEMP_TW="$TW_TMP_DIR/bundled.html"
+    sed -e "/$MARKER_TW_START/q" "$TEMP_BUILD" > "$TEMP_TW"
+    echo "  <style id=\"tailwind-bundled\">" >> "$TEMP_TW"
+    cat "$TW_OUT" >> "$TEMP_TW"
+    echo "" >> "$TEMP_TW"
+    echo "  </style>" >> "$TEMP_TW"
+    sed -e "1,/$MARKER_TW_END/d" "$TEMP_BUILD" >> "$TEMP_TW"
+    mv "$TEMP_TW" "$TEMP_BUILD"
+    rm -rf "$TW_TMP_DIR"
+  else
+    log_warn "Tailwind markers not found in template. Skipping --bundle-tailwind."
+  fi
 fi
 
 # Move generated file to destination atomically

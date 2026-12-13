@@ -16,6 +16,7 @@ Your task is to maintain and extend a complete, production-quality, responsive O
   - Code syntax highlighting via CDN (Highlight.js script and stylesheet for highlighting generated code and JSON responses, with offline highlight fallback).
   - Lucide Icons via CDN.
   - YAML parser via CDN (`js-yaml` `4.1.0`) to parse OpenAPI/Swagger YAML specifications in the browser.
+- **Zero External Font Dependencies**: Uses OS system font stacks (`-apple-system`, `BlinkMacSystemFont`, `Segoe UI`, `Roboto` for sans; `ui-monospace`, `SFMono-Regular`, `Menlo`, `Monaco`, `Consolas` for mono) with no Google Fonts requests.
 - **No Runtime Build Tools**: Runs directly by opening `src/index.html` or `build/index.html` in any modern web browser. `build.sh` (compatible with macOS Bash 3.2 and Linux) handles static spec/theme/flag injection.
 
 ---
@@ -81,7 +82,7 @@ Default layout is a **collapsible 3-column desktop layout** (`lg:` breakpoint) t
 - Resolve endpoint `requiresAuth` from operation `security` (overriding global `security`, e.g., `security: []` disables auth) and `securitySchemes` / `securityDefinitions` (preserving Bearer token fallback only for legacy specs with zero security definitions).
 - `build.sh` treats `--spec-file <path>` as optional (unless both `--disable-upload` and `--disable-load-url` are set):
   - Converts YAML specs (`.yaml`/`.yml` or non-JSON content) using fallback chain `python3` (`PyYAML`) -> `ruby` (`Psych`) -> `yq` -> `node`.
-  - Supports `--theme <name>`, `--server-url <url>`, `--minify`, `--disable-upload`, `--disable-load-url`.
+  - Supports `--theme <name>`, `--server-url <url>`, `--minify`, `--bundle-tailwind` (compiles static purged Tailwind CSS via `tailwindcss` / `npx tailwindcss@3` and inlines `<style id="tailwind-bundled">` instead of `cdn.tailwindcss.com`), `--disable-upload`, `--disable-load-url`.
 
 ---
 

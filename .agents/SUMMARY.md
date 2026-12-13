@@ -1,5 +1,12 @@
 # Implementation Summary
 
+- **OS System Font Stack (`src/index.html`)**:
+  - Removed Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`) `<link>` tags and switched `tailwind.config` `fontFamily` (`sans` and `mono`) to native OS system fonts.
+
+- **Static Tailwind CSS Bundling (`build.sh`, `src/index.html`)**:
+  - Wrapped Tailwind CDN + `tailwind.config` in `<!-- __TAILWIND_START__ -->` / `<!-- __TAILWIND_END__ -->` markers in `src/index.html`.
+  - Added `--bundle-tailwind` flag to `build.sh`: extracts `tailwind.config`, compiles purged/minified static CSS via `tailwindcss` (or `npx tailwindcss@3`), and inlines `<style id="tailwind-bundled">` in `build/index.html` without `cdn.tailwindcss.com`.
+
 - **Live Client `API_BASE_URL` Variable Lock (`src/index.html`)**:
   - Added `hasApiBaseUrlVariable()` and `getActiveServerUrl()` helpers.
   - When `API_BASE_URL` variable is set (non-empty), `#live-server-url-input` is locked (`readonly`) to `{API_BASE_URL}` and cannot be overwritten, while `executeLiveRequest()`, `renderCodeSnippet()`, and copy snippets resolve `{API_BASE_URL}` to the variable value.
