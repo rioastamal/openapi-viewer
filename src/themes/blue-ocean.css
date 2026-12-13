@@ -1,0 +1,199 @@
+/* ==============================================================================
+   OpenAPI / Swagger Viewer - Blue Ocean Theme (Royal Blue & Deep Navy)
+   ============================================================================== */
+
+:root {
+  --theme-brand-accent: #2563eb;
+  --theme-brand-hover: #1d4ed8;
+  --theme-brand-dark: #1e40af;
+  --theme-brand-light: #eff6ff;
+  --theme-cyan-accent: #06b6d4;
+  --theme-bg-body: #f8fafc;
+  --theme-bg-surface: #ffffff;
+  --theme-text-main: #334155;
+  --theme-text-heading: #0f172a;
+  --theme-text-muted: #64748b;
+  --theme-border: #f1f5f9;
+  --theme-border-alt: #e2e8f0;
+}
+
+/* Light Theme Overrides */
+html:not(.dark) body {
+  background-color: var(--theme-bg-body) !important;
+  color: var(--theme-text-main) !important;
+}
+
+html:not(.dark) header {
+  background-color: rgba(255, 255, 255, 0.97) !important;
+  border-color: var(--theme-border-alt) !important;
+}
+
+html:not(.dark) aside#sidebar-container {
+  background-color: var(--theme-bg-surface) !important;
+  border-color: var(--theme-border-alt) !important;
+}
+
+html:not(.dark) main#docs-container {
+  background-color: var(--theme-bg-body) !important;
+}
+
+html:not(.dark) a {
+  color: var(--theme-brand-accent);
+}
+
+html:not(.dark) a:hover {
+  color: var(--theme-brand-hover);
+}
+
+html:not(.dark) hr {
+  border-color: var(--theme-border-alt);
+}
+
+html:not(.dark) .bg-slate-50 {
+  background-color: #f8fafc;
+}
+
+html:not(.dark) .bg-slate-100 {
+  background-color: var(--theme-border);
+}
+
+html:not(.dark) .border-slate-100 {
+  border-color: var(--theme-border);
+}
+
+html:not(.dark) .border-slate-200 {
+  border-color: var(--theme-border-alt);
+}
+
+html:not(.dark) :not(pre) > code:not([class*="hljs"]) {
+  color: var(--theme-brand-accent);
+  background-color: var(--theme-brand-light);
+  padding: 0.15em 0.35em;
+  border-radius: 4px;
+}
+
+html:not(.dark) .text-slate-900,
+html:not(.dark) .text-slate-800 {
+  color: var(--theme-text-heading);
+}
+
+html:not(.dark) .text-slate-700,
+html:not(.dark) .text-slate-600 {
+  color: var(--theme-text-main);
+}
+
+html:not(.dark) .text-slate-500 {
+  color: var(--theme-text-muted);
+}
+
+/* Royal Blue Accent Overrides (Light + Dark mode) */
+.bg-blue-600 {
+  background-color: var(--theme-brand-accent) !important;
+}
+
+.hover\:bg-blue-700:hover,
+.hover\:bg-blue-600:hover {
+  background-color: var(--theme-brand-hover) !important;
+}
+
+.dark .dark\:bg-blue-950\/50,
+.dark .dark\:bg-blue-950\/60 {
+  background-color: rgba(30, 58, 138, 0.45) !important;
+}
+
+.dark .dark\:text-blue-200 {
+  color: #bfdbfe !important;
+}
+
+.dark .dark\:border-blue-400 {
+  border-color: #60a5fa !important;
+}
+
+.dark :not(pre) > code:not([class*="hljs"]) {
+  color: #60a5fa !important;
+}
+
+.dark .dark\:bg-emerald-950\/50 {
+  background-color: rgba(12, 74, 110, 0.5) !important;
+}
+
+.dark .dark\:text-emerald-300 {
+  color: #7dd3fc !important;
+}
+
+.dark .dark\:border-emerald-800\/80 {
+  border-color: rgba(3, 105, 161, 0.8) !important;
+}
+
+html:not(.dark) .bg-blue-50,
+html:not(.dark) .bg-blue-50\/90 {
+  background-color: var(--theme-brand-light) !important;
+}
+
+html:not(.dark) .text-blue-600,
+html:not(.dark) .text-blue-700 {
+  color: var(--theme-brand-accent) !important;
+}
+
+html:not(.dark) .text-blue-900 {
+  color: var(--theme-brand-dark) !important;
+}
+
+html:not(.dark) .border-blue-600,
+html:not(.dark) .border-blue-500 {
+  border-color: var(--theme-brand-accent) !important;
+}
+
+html:not(.dark) .border-blue-200 {
+  border-color: #bfdbfe !important;
+}
+
+/* Live Client & Dark Panel Blue Overrides (replaces teal-mapped blue-300/400/500/800) */
+.text-blue-400 {
+  color: #60a5fa !important;
+}
+
+.text-blue-300,
+.hover\:text-blue-300:hover {
+  color: #93c5fd !important;
+}
+
+.border-blue-500,
+.focus\:border-blue-500:focus {
+  border-color: #3b82f6 !important;
+}
+
+.border-blue-800\/70 {
+  border-color: rgba(30, 64, 175, 0.7) !important;
+}
+
+/* Live Client Emerald -> Ocean Blue / Cyan Overrides */
+.bg-emerald-600 {
+  background-color: #2563eb !important;
+}
+
+.hover\:bg-emerald-500:hover {
+  background-color: #3b82f6 !important;
+}
+
+.text-emerald-400 {
+  color: #38bdf8 !important;
+}
+
+.text-emerald-300 {
+  color: #7dd3fc !important;
+}
+
+.text-emerald-200 {
+  color: #bae6fd !important;
+}
+
+.bg-emerald-950\/60 {
+  background-color: rgba(12, 74, 110, 0.6) !important;
+}
+
+.border-emerald-800,
+.border-emerald-800\/80,
+.border-emerald-800\/70 {
+  border-color: rgba(3, 105, 161, 0.8) !important;
+}

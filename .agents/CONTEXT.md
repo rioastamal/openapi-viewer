@@ -35,7 +35,7 @@ Structure client-side JavaScript using a predictable, single-state pattern:
 Default layout is a **collapsible 3-column desktop layout** (`lg:` breakpoint) that adapts cleanly to mobile (`< 1024px`) and supports Live Client fullscreen mode:
 
 1. **Top Header**:
-   - API Title & Version indicator (no `OpenAPI 3.x` / `OAS 3.0` spec type badge).
+   - API Title, Version indicator, and optional brand logo via `info["x-logo"]` (`{ url, altText, backgroundColor }`, falling back to default `zap` icon; no `OpenAPI 3.x` / `OAS 3.0` spec type badge).
    - Dark/Light theme toggle, **Variables** modal (`localStorage` persisted, masked with eye toggle).
    - **Spec Controls** (conditionally disabled by `DISABLE_LOAD_URL` / `DISABLE_UPLOAD` flags):
      - Remote URL input + "Fetch" button to load OpenAPI JSON or YAML.

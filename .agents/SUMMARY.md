@@ -1,5 +1,11 @@
 # Implementation Summary
 
+- **Blue Ocean Theme (`src/themes/blue-ocean.css`)**:
+  - Added `blue-ocean` theme inspired by the LintasCloud UI (royal blue `#2563eb`, deep navy headings `#0f172a`, crisp `#f8fafc` background, `#ffffff` surfaces, and `#e2e8f0` borders).
+
+- **Brand Logo via `info.x-logo` (`src/index.html`)**:
+  - Updated `parseOpenApiSpec()` and `renderHeader()` (`#header-brand-icon`) to render `info["x-logo"]` (`url`, `altText`, `backgroundColor`, or string URL/data URI), falling back to the default `zap` icon when omitted.
+
 - **OS System Font Stack (`src/index.html`)**:
   - Removed Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`) `<link>` tags and switched `tailwind.config` `fontFamily` (`sans` and `mono`) to native OS system fonts.
 
