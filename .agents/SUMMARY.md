@@ -1,5 +1,9 @@
 # Implementation Summary
 
+- **Live Client `API_BASE_URL` Variable Lock (`src/index.html`)**:
+  - Added `hasApiBaseUrlVariable()` and `getActiveServerUrl()` helpers.
+  - When `API_BASE_URL` variable is set (non-empty), `#live-server-url-input` is locked (`readonly`) to `{API_BASE_URL}` and cannot be overwritten, while `executeLiveRequest()`, `renderCodeSnippet()`, and copy snippets resolve `{API_BASE_URL}` to the variable value.
+
 - **Live Client Editable Method & Path (`src/index.html`)**:
   - Added `state.liveMethod` and `state.livePath` (persisted per endpoint in `endpointSessionState`) with `getActiveLiveMethod()` and `getActiveLivePath()` helpers.
   - Placed **Server URL** on row 1 and side-by-side **HTTP Method + Path** (`#live-method-select` + `#live-path-input` with **Reset** button `#btn-reset-live-path`) on row 2 in `renderInteractiveClient()`, defaulting to the active endpoint's method and path (e.g. `GET /v1/healthz`).
